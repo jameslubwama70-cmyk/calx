@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calx — Video Search & Player</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: system-ui, -apple-system, sans-serif;
+        }
+
+        body {
+            background-color: #0f0f0f;
+            color: #f1f1f1;
+            line-height: 1.5;
+        }
+
+        header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 16px 24px;
+            background-color: #181818;
+            border-bottom: 1px solid #2a2a2a;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+
+        .logo {
+            font-size: 1.5rem;
+            font-weight: 800;
+            color: #ff3b30;
+            letter-spacing: -0.5px;
+        }
+
+        #search-form {
+            display: flex;
+            flex: 1;
+            max-width: 600px;
+            gap: 8px;
+        }
+
+        #search-input {
+            flex: 1;
+            padding: 10px 16px;
+            border-radius: 20px;
+            border: 1px solid #333;
+            background: #121212;
+            color: #fff;
+            font-size: 1rem;
+            outline: none;
+        }
+
+        #search-input:focus {
+            border-color: #ff3b30;
+        }
+
+        button {
+            padding: 10px 20px;
+            border-radius: 20px;
+            border: none;
+            background: #ff3b30;
+            color: #fff;
+            font-weight: 600;
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+
+        button:hover {
+            opacity: 0.85;
+        }
+
+        main {
+            max-width: 1200px;
+            margin: 24px auto;
+            padding: 0 20px;
+        }
+
+        .status {
+            text-align: center;
+            margin-bottom: 20px;
+            color: #aaa;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .player-section {
+            background: #181818;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 32px;
+        }
+
+        .video-wrapper {
+            position: relative;
+            padding-bottom: 56.25%;
+            height: 0;
+            overflow: hidden;
+            border-radius: 8px;
+            background: #000;
+        }
+
+        .video-wrapper iframe {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        .player-info {
+            margin-top: 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .player-info p {
+            color: #aaa;
+            font-size: 0.9rem;
+        }
+
+        #close-player {
+            background: #333;
+        }
+
+        .results-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+            gap: 20px;
+        }
+
+        .video-card {
+            background: #181818;
+            border-radius: 10px;
+            overflow: hidden;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        .video-card:hover {
+            transform: translateY(-4px);
+        }
+
+        .video-card img {
+            width: 100%;
+            aspect-ratio: 16 / 9;
+            object-fit: cover;
+            display: block;
+        }
+
+        .video-card-body {
+            padding: 12px;
+        }
+
+        .video-card-title {
+            font-size: 0.95rem;
+            font-weight: 600;
+            margin-bottom: 6px;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        .video-card-channel {
+            font-size: 0.85rem;
+            color: #aaa;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="logo">Calx</div>
+        <form id="search-form">
+            <input type="text" id="search-input" placeholder="Search videos..." required>
+            <button type="submit">Search</button>
+        </form>
+    </header>
+
+    <main>
+        <div id="status-message" class="status"></div>
+
+        <!-- Video Player Section -->
+        <section id="player-section" class="player-section hidden">
+            <div class="video-wrapper">
+                <iframe id="video-frame" src="" frameborder="0" allowfullscreen allow="autoplay; encrypted-media"></iframe>
+            </div>
+            <div class="player-info">
+                <div>
+                    <h2 id="player-title"></h2>
+                    <p id="player-channel"></p>
+                </div>
+                <button id="close-player">Close Player</button>
+            </div>
+        </section>
+
+        <!-- Search Results Grid -->
+        <section id="results-grid" class="results-grid"></section>
+    </main>
+
+    <script>
+        // Replace with your live Naivora Render URL (no trailing slash)
+        const API_BASE_URL = "https://onrender.com";
+
+        const searchForm = document.getElementById("search-form");
+        const searchInput = document.getElementById("search-input");
+        const statusMessage = document.getElementById("status-message");
+        const resultsGrid = document.getElementById("results-grid");
+
+        const playerSection = document.getElementById("player-section");
+        const videoFrame = document.getElementById("video-frame");
+        const playerTitle = document.getElementById("player-title");
+        const playerChannel = document.getElementById("player-channel");
+        const closePlayerBtn = document.getElementById("close-player");
+
+        searchForm.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const query = searchInput.value.trim();
+            if (!query) return;
+
+            statusMessage.textContent = "Searching...";
+            resultsGrid.innerHTML = "";
+
+            try {
+                const res = await fetch(`${API_BASE_URL}/api/youtube/search?q=${encodeURIComponent(query)}`);
+                const data = await res.json();
+
+                if (!res.ok || !data.success) {
+                    throw new Error(data.error || "Failed to fetch videos.");
+                }
+
+                statusMessage.textContent = data.videos.length ? "" : "No videos found.";
+                renderVideos(data.videos);
+            } catch (err) {
+                statusMessage.textContent = `Error: ${err.message}`;
+            }
+        });
+
+        function renderVideos(videos) {
+            resultsGrid.innerHTML = "";
+
+            videos.forEach((video) => {
+                if (!video.videoId) return;
+
+                const card = document.createElement("div");
+                card.className = "video-card";
+
+                const img = document.createElement("img");
+                img.src = video.thumbnail || "";
+                img.alt = video.title;
+
+                const body = document.createElement("div");
+                body.className = "video-card-body";
+
+                const title = document.createElement("div");
+                title.className = "video-card-title";
+                title.textContent = video.title;
+
+                const channel = document.createElement("div");
+                channel.className = "video-card-channel";
+                channel.textContent = video.channel;
+
+                body.appendChild(title);
+                body.appendChild(channel);
+                card.appendChild(img);
+                card.appendChild(body);
+
+                card.addEventListener("click", () => playVideo(video));
+                resultsGrid.appendChild(card);
+            });
+        }
+
+        function playVideo(video) {
+            videoFrame.src = `https://youtube.com{encodeURIComponent(video.videoId)}?autoplay=1`;
+            playerTitle.textContent = video.title;
+            playerChannel.textContent = video.channel;
+            playerSection.classList.remove("hidden");
+            window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+
+        closePlayerBtn.addEventListener("click", () => {
+            videoFrame.src = "";
+            playerSection.classList.add("hidden");
+        });
+    </script>
+</body>
+</html>
