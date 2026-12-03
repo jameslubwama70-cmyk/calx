@@ -1,7 +1,7 @@
 // backend/naivora.js
-// Connects Calx to Naivora's YouTube Search Engine
+// Connects Calx directly to your live Naivora instance on Render
 
-const NAIVORA_BASE_URL = process.env.NAIVORA_URL || "http://localhost:3000";
+const NAIVORA_BASE_URL = process.env.NAIVORA_URL || "https://naivora-v3q6.onrender.com";
 
 async function searchVideosFromNaivora(query) {
   if (!query || !query.trim()) {
